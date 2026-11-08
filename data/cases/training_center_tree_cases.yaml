@@ -1,0 +1,34 @@
+- id: WB_TRAINING_CENTER_TREE_CV_001
+  enabled: true
+  order: 90
+  endpoint: EP_TRAINING_CENTER_TREE
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 培训中心树受控验证
+  tags:
+    - readonly
+    - c7
+    - training-center
+    - admin
+    - controlled-validation
+  params:
+    pdate: 1793849781552
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.enc_tcr_id
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.tcr_title
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.children
+      expected_type: list

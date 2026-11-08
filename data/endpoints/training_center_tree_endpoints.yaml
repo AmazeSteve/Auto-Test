@@ -1,0 +1,7 @@
+- id: EP_TRAINING_CENTER_TREE
+  name: 获取培训中心树形查询
+  module: 培训中心管理
+  host: Host-be
+  method: GET
+  path: /app/v2/training/training_center/tree
+  auth: admin

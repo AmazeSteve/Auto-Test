@@ -1,0 +1,12 @@
+# Course Catalog Detail Endpoints
+
+- id: EP_COURSE_CATALOG_DETAIL
+  name: 课程目录详情查询
+  module: 课程目录管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/detail
+  auth: admin
+  # Query parameters:
+  # - encTndId: encrypted catalog ID (required)
+  # - pdate: timestamp in milliseconds (optional)

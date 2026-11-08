@@ -1,0 +1,66 @@
+# Course Catalog Search Producer Cases
+# Purpose: Extract enc_tnd_id for downstream Detail validation
+
+- id: WB_COURSE_CATALOG_SEARCH_PRODUCER_001
+  enabled: true
+  order: 71
+  endpoint: EP_COURSE_CATALOG_SEARCH_MANAGE
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程目录搜索 - 提取目标目录ID
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - admin
+    - producer
+  # Search parameters for target catalog
+  params:
+    pageNum: 1
+    pageSize: 20
+    tnd_title: "{{$data.catalog_target_title}}"  # Title to search for
+    tnd_title_accurate: false  # Boolean flag for exact match
+    tnd_status_off: false  # Exclude OFF status catalogs
+    orderBy: "tnd_id desc"
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    # Verify response structure
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+    # Verify exactly one match for unique title
+    - type: json_path_equals
+      expression: $.data.total
+      expected: 1
+    # Verify the matched catalog is active
+    - type: json_path_equals
+      expression: $.data.list[0].tnd_status
+      expected: "ON"
+    # Verify enc_tnd_id is present and non-empty
+    - type: json_path_not_empty
+      expression: $.data.list[0].enc_tnd_id
+    - type: json_path_type
+      expression: $.data.list[0].enc_tnd_id
+      expected_type: str
+  # Extract the enc_tnd_id for downstream use
+  extract:
+    Local_Tnd_id:
+      type: json_path
+      expression: $.data.list[0].enc_tnd_id
+    Local_Tnd_Title:
+      type: json_path
+      expression: $.data.list[0].tnd_title
+    Local_Tcr_Title:
+      type: json_path
+      expression: $.data.list[0].tcr_title
+    Local_Tnd_Status:
+      type: json_path
+      expression: $.data.list[0].tnd_status

@@ -1,0 +1,75 @@
+# Course Catalog Detail Cases
+
+- id: WB_COURSE_CATALOG_DETAIL_001
+  enabled: true
+  order: 72
+  endpoint: EP_COURSE_CATALOG_DETAIL
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程目录详情 - 基本信息验证
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - admin
+  depends_on:
+    - WB_COURSE_CATALOG_SEARCH_PRODUCER_001
+  params:
+    encTndId: "{{Local_Tnd_id}}"
+    pdate: $timestamp_ms
+  validate:
+    # HTTP and business code
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    
+    # Response structure validation
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    
+    # Main catalog basic info
+    - type: json_path_type
+      expression: $.data.tnd_code
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.tnd_title
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.tnd_desc
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.tnd_status
+      expected_type: str
+    
+    # Parent training center info
+    - type: json_path_type
+      expression: $.data.tcr_title
+      expected_type: str
+    
+    # Creator info (may be null)
+    - type: json_path_exists
+      expression: $.data.creator
+    
+    # Ancestors navigation path
+    # Ancestors navigation path (optional, may be absent for top-level catalogs)
+    # Ancestors navigation path (not asserted - may be absent for top-level catalogs)
+    
+    # Children catalogs
+    - type: json_path_type
+      expression: $.data.children
+      expected_type: list
+    
+    # Verify title matches the one from search
+    - type: json_path_equals
+      expression: $.data.tnd_title
+      expected: "{{Local_Tnd_Title}}"
+    
+    # Verify status is active (from search filter)
+    - type: json_path_equals
+      expression: $.data.tnd_status
+      expected: "{{Local_Tnd_Status}}"
+    

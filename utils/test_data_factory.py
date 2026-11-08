@@ -19,7 +19,8 @@ class TestDataFactory:
     def supported_keys(cls)-> set[str]:
         return {
             "test_username",
-            "unique_display_name"
+           "unique_display_name",
+           "catalog_target_title"
         }
 
     @classmethod
@@ -27,6 +28,7 @@ class TestDataFactory:
         providers = {
             "test_username": cls.test_username,
             "unique_display_name": cls.unique_display_name,
+           "catalog_target_title": cls.catalog_target_title,
         }
         provider = providers.get(key)
         if provider is None:
@@ -41,6 +43,17 @@ class TestDataFactory:
         value = os.getenv("TEST_USERNAME", cls.DEFAULT_TEST_USERNAME).strip()
         if not value:
             raise ValueError("TEST_USERNAME 不能为空")
+        return value
+
+    @classmethod
+    def catalog_target_title(cls) -> str:
+        """Target catalog title for Course Catalog Search validation.
+        Can be overridden via CATALOG_TARGET_TITLE environment variable.
+        Must match exactly one active catalog in the test environment.
+        """
+        value = os.getenv("CATALOG_TARGET_TITLE", "").strip()
+        if not value:
+            raise ValueError("CATALOG_TARGET_TITLE environment variable not set - required for Course Catalog Search validation")
         return value
 
     @classmethod

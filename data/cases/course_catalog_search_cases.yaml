@@ -1,5 +1,5 @@
 - id: WB_COURSE_CATALOG_SEARCH_MANAGE_001
-  enabled: true
+  enabled: false
   order: 70
   endpoint: EP_COURSE_CATALOG_SEARCH_MANAGE
   priority: P2
@@ -29,3 +29,4 @@
     - type: json_path_type
       expression: $.data.total
       expected_type: int
+

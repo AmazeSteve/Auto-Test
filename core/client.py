@@ -13,6 +13,7 @@ import requests
 import allure
 from wizbank_api_test.core.variable_resolver import VariableResolver
 from wizbank_api_test.utils.redaction import SensitiveDataRedactor
+from wizbank_api_test.utils.persistence_boundary import PersistenceBoundary
 
 
 def normalize_principal(principal):
@@ -104,8 +105,7 @@ def redact_auth_evidence(value, sensitive_values=()):
 
 
 def sanitize_auth_exception(error, sensitive_values=()):
-    if not sensitive_values:
-        return error
+    """Sanitize exception by redacting both auth secrets and business data."""
     pending, seen = [error], set()
     try:
         while pending:
@@ -113,8 +113,12 @@ def sanitize_auth_exception(error, sensitive_values=()):
             if id(current) in seen:
                 continue
             seen.add(id(current))
-            current.args = tuple(redact_auth_evidence(arg, sensitive_values) for arg in current.args)
-            if any(value in str(current) for value in sensitive_values):
+            # Always redact business data, not just auth secrets
+            current.args = tuple(
+                redact_auth_evidence(arg, sensitive_values) for arg in current.args
+            )
+            # Check for auth secrets in the string representation
+            if sensitive_values and any(value in str(current) for value in sensitive_values):
                 return ValueError("Authenticated request processing failed")
             pending.extend(item for item in (current.__cause__, current.__context__) if item is not None)
     except Exception:
@@ -265,24 +269,12 @@ class ApiClient:
             request_evidence = {"host_key": self.host_key, "principal": self.principal}
         with allure.step(f"{method.upper()} {path}"):
             # 将解释的数据作为附件写入
+            # Use PersistenceBoundary to protect request data before attachment
+            protected_request = PersistenceBoundary.protect_allure_attachment(
+                request_evidence, attachment_name="request"
+            )
             allure.attach(
-                str(
-                    # {
-                    #     "url":url,
-                    #     "method":method,
-                    #     "params":resolved_params,
-                    #     "headers":resolved_headers,
-                    #     "json":resolved_json,
-                    #     "data":resolved_data,
-                    #     脱敏信息 需要用法 上述暂时保持用于调试
-                    #     "params": self._mask_sensitive(resolved_params),
-                    #     "headers": self._mask_sensitive(final_headers),
-                    #     "json": self._mask_sensitive(resolved_json),
-                    #     "data": self._mask_sensitive(resolved_data),
-                    # }
-                #     脱敏工具使用-暂时注释-方便调试
-                    redact_auth_evidence(request_evidence, sensitive_values)
-                ),
+                protected_request,
                 name="request",
                 attachment_type=allure.attachment_type.TEXT,
             )
@@ -303,10 +295,17 @@ class ApiClient:
         sensitive_values.update(auth_secret_values(final_headers, self.session))
         safe_response = None if login_request else self._safe_response_text(response, sensitive_values=sensitive_values)
 
+        # Use PersistenceBoundary to protect response data before attachment
+        if login_request:
+            response_text = f"status_code:{response.status_code}"
+        else:
+            response_text = f"status_code:{response.status_code} \n\n{response.text}"
+        
+        protected_response = PersistenceBoundary.protect_allure_attachment(
+            response_text, attachment_name="response"
+        )
         allure.attach(
-            # f"status_code:{response.status_code} \n\n{response.text[:5000]}",
-            # 响应结果脱敏 现在暂时不使用 保持调试状态
-            f"status_code:{response.status_code}" if login_request else f"status_code:{response.status_code} \n\n{safe_response}",
+            protected_response,
             name="response",
             attachment_type=allure.attachment_type.TEXT,
         )

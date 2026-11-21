@@ -156,7 +156,44 @@ class Extractor:
                 if get not in item:
                     raise ValueError(f"目标对象中不存在字段{get}")
                 return item[get]
-        raise ValueError(f"未在列表中找到{field} == {expected} 的对象")
+        raise ValueError(f"未在列表中找到字段 {field} 的对象")
+
+    @staticmethod
+    def extract_find_in_tree(response, source: str, children_key: str, where: dict, get: str):
+        """Recursively search a tree/list and return the single matching field."""
+        json_data = ResponseParser.parse_json(response)
+        matches = parse(source).find(json_data)
+        if not matches:
+            raise ValueError(f"find_in_tree source 不匹配: {source}")
+
+        roots = matches[0].value
+        if not isinstance(roots, list):
+            raise TypeError(f"find_in_tree source结果不是list:{source}")
+
+        field = where["field"]
+        expected = where["equals"]
+        found = []
+
+        def walk(nodes):
+            for item in nodes:
+                if isinstance(item, dict) and item.get(field) == expected:
+                    found.append(item)
+                children = item.get(children_key) if isinstance(item, dict) else None
+                if isinstance(children, list):
+                    walk(children)
+
+        walk(roots)
+
+        if not found:
+            raise ValueError(f"find_in_tree 未找到字段 {field} 的对象")
+        if len(found) != 1:
+            raise ValueError(f"find_in_tree 匹配结果不唯一: {field}")
+
+        target = found[0]
+        if get not in target:
+            raise ValueError(f"目标对象中不存在字段{get}")
+        return target[get]
+
     @classmethod
     def run_extractors(cls,response,extract_rules:dict):
         """
@@ -231,6 +268,14 @@ class Extractor:
                     source=rule["source"],
                     where=rule["where"],
                     get=rule["get"]
+                )
+            elif extract_type == "find_in_tree":
+                value = cls.extract_find_in_tree(
+                    response,
+                    source=rule["source"],
+                    children_key=rule["children_key"],
+                    where=rule["where"],
+                    get=rule["get"],
                 )
 
             else:

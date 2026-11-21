@@ -114,6 +114,12 @@ class CaseValidator:
             "match",
             "case_sensitive",
         },
+
+        "json_path_equals_context": {
+            "type",
+            "expression",
+            "variable",
+        },
     }
 
     VALIDATION_RULE_REQUIRED_KEYS = {
@@ -152,6 +158,11 @@ class CaseValidator:
             "source",
             "field",
             "expected",
+        },
+
+        "json_path_equals_context": {
+            "expression",
+            "variable",
         },
     }
     @classmethod
@@ -1387,6 +1398,14 @@ class CaseValidator:
                 # --------------------------------
                 # list_field_contains 契约
                 # --------------------------------
+
+                if rule_type == "json_path_equals_context":
+                    for key in ("expression", "variable"):
+                        if not isinstance(rule.get(key), str) or not rule.get(key).strip():
+                            errors.append(
+                                f"{rule_location}: "
+                                f"{key} 必须为非空字符串"
+                            )
 
                 if rule_type == "list_field_contains":
 

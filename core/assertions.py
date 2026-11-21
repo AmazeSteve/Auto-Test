@@ -1,4 +1,5 @@
 from jsonpath_ng import parse
+from wizbank_api_test.core.context import Context
 from wizbank_api_test.core.response_parser import ResponseParser
 
 """
@@ -13,6 +14,8 @@ from wizbank_api_test.core.response_parser import ResponseParser
     - pagination        : 	通用分页断言（支持自定义 JSONPath）
     - list_field_contains : 检查列表中指定字段是否包含期望值（any/all 模式）
 """
+_MISSING_CONTEXT_VALUE = object()
+
 class Assertor:
     """
     1. 测试类不直接写大量 response 判断
@@ -24,19 +27,18 @@ class Assertor:
     def assert_status_code(response,expected:int):
         actual = response.status_code
 
-        assert actual == expected,(f"状态码断言失败,expected={expected},actual={actual},"
-                                   f"response={response.text[:500]}")
+        assert actual == expected,(f"状态码断言失败, expected={expected}, actual={actual}")
 
     @staticmethod
     def assert_contains(response,expected:str):
         text = response.text
-        assert  expected in text,f"响应内容不包含:{expected},response={text[:500]}"
+        assert  expected in text,f"响应内容不包含期望字符串"
 
 
     @staticmethod
     def assert_not_contains(response,expected:str):
         text = response.text
-        assert expected not in text, f"响应内容不应包含:{expected},response={text[:500]}"
+        assert expected not in text, f"响应内容包含不应出现的字符串"
 
     @staticmethod
     def assert_json_path_exists(response,expression:str):
@@ -45,7 +47,7 @@ class Assertor:
         json_data = ResponseParser.parse_json(response)
         matches = parse(expression).find(json_data) # 解析定位表达式
 
-        assert  matches,f"JsonPath 不存在:{expression},response={json_data}"
+        assert  matches,f"JsonPath 不存在: {expression}"
 
     @staticmethod
     def assert_json_path_equals(response, expression: str, expected):
@@ -67,11 +69,11 @@ class Assertor:
         matches = parse(expression).find(json_data)
 
         # 先确保路径存在
-        assert matches, f"JSONPath 不存在: {expression}, response={json_data}"
+        assert matches, f"JSONPath 不存在: {expression}"
 
         actual = matches[0].value
         assert actual == expected, (
-            f"JSONPath 断言失败：{expression}, expected={expected}, actual={actual}"
+            f"JSONPath 断言失败: {expression}, 期望值与实际值不一致"
         )
 
     @staticmethod
@@ -95,7 +97,7 @@ class Assertor:
         json_data = ResponseParser.parse_json(response)
         matches = parse(expression).find(json_data)
 
-        assert matches, f"JSONPath 不存在: {expression}, response={json_data}"
+        assert matches, f"JSONPath 不存在: {expression}"
 
         actual_value = matches[0].value
 
@@ -147,8 +149,7 @@ class Assertor:
         actual = matches[0].value
 
         assert actual not in (None, "", [], {}), (
-            f"JSONPath 内容为空: {expression}, "
-            f"actual={actual}"
+            f"JSONPath 内容为空: {expression}"
         )
 
     """增加 JSONPath 取值辅助方法"""
@@ -165,11 +166,30 @@ class Assertor:
         matches = parse(expression).find(json_data)
 
         assert matches, (
-            f"JSONPath 不存在: {expression}, "
-            f"response={json_data}"
+            f"JSONPath 不存在: {expression}"
         )
 
         return matches[0].value
+
+    @classmethod
+    def assert_json_path_equals_context(cls, response, expression: str, variable: str):
+        """Assert a JSONPath value strictly equals a native RuntimeContext value."""
+        json_data = ResponseParser.parse_json(response)
+        actual = cls._get_json_path_value(json_data, expression)
+        expected = Context.get_variable(variable, _MISSING_CONTEXT_VALUE)
+
+        if expected is _MISSING_CONTEXT_VALUE:
+            raise ValueError(
+                f"json_path_equals_context variable missing: {variable}"
+            )
+
+        if type(actual) is not type(expected) or actual != expected:
+            raise AssertionError(
+                f"json_path_equals_context mismatch: expression={expression}, "
+                f"variable={variable}, "
+                f"actual_type={type(actual).__name__}, "
+                f"expected_type={type(expected).__name__}"
+            )
 
     @classmethod
     def assert_pagination(cls, response, rule: dict):
@@ -282,7 +302,7 @@ class Assertor:
         """
         total = 42
         pageSize = 10
-        
+
         page 1 → 最多 10
         page 2 → 最多 10
         page 3 → 最多 10
@@ -311,13 +331,13 @@ class Assertor:
         # ---------- 当前页理论记录数 ----------
         start_index = (page - 1) * page_size
         if total == 0 or start_index >=total :
-            expected_rows = 0 
+            expected_rows = 0
         else:
             expected_rows = min(
                 page_size,
                 total - start_index
                 )
-        strict_rows = rule.get("strict_rows",False) 
+        strict_rows = rule.get("strict_rows",False)
         if strict_rows:
             # 标准分页
                  assert len(rows) == expected_rows, (
@@ -437,10 +457,7 @@ class Assertor:
             )
 
             assert field in item, (
-                f"list_field_contains 字段不存在: "
-                f"index={index}, "
-                f"field={field}, "
-                f"item={item}"
+                f"list_field_contains 字段不存在: index={index}, field={field}"
             )
 
             actual = item[field]
@@ -460,18 +477,12 @@ class Assertor:
 
         if match == "any":
             assert any(results), (
-                f"列表中没有记录满足字段包含条件: "
-                f"source={source}, "
-                f"field={field}, "
-                f"expected={expected}"
+                f"列表中没有记录满足字段包含条件: source={source}, field={field}, match=any"
             )
 
         elif match == "all":
             assert all(results), (
-                f"列表中存在记录不满足字段包含条件: "
-                f"source={source}, "
-                f"field={field}, "
-                f"expected={expected}"
+                f"列表中存在记录不满足字段包含条件: source={source}, field={field}, match=all"
             )
 
         else:
@@ -526,6 +537,13 @@ class Assertor:
                 cls.assert_json_path_equals(
                     response,item["expression"],
                     item["expected"]
+                )
+
+            elif assert_type == "json_path_equals_context":
+                cls.assert_json_path_equals_context(
+                    response,
+                    item["expression"],
+                    item["variable"],
                 )
 
             elif assert_type == "json_path_type":

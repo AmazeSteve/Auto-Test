@@ -1,0 +1,82 @@
+# Course Learning Result Management endpoints
+# All execution cases remain disabled until explicit authorization.
+
+- id: EP_COURSE_CATALOG_TREE_LIST
+  name: 查询课程目录树列表
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/tree/list/itemisnot
+  auth: admin
+
+- id: EP_COURSE_MANAGEMENT_LIST
+  name: 查询课程管理列表
+  module: 课程学习结果管理
+  host: Host-be
+  method: POST
+  path: /app/v2/admin/course/course-management/list
+  auth: admin
+
+- id: EP_COURSE_MANAGEMENT_VERIFICATION
+  name: 课程信息验证
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-management/verification/{encItemId}
+  auth: admin
+
+- id: EP_COURSE_MANAGEMENT_DETAIL
+  name: 课程详情
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-management/{encItemId}
+  auth: admin
+
+- id: EP_COURSE_RESULT_EVALUATION_RECORD
+  name: 结训记录
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/result-management/evaluation-record
+  auth: admin
+
+- id: EP_COURSE_RESULT_EVALUATION_RECORD_COUNT
+  name: 结训记录统计
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/result-management/evaluation-record-count
+  auth: admin
+
+- id: EP_EVALUATING_RESULT_MODULE_LIST
+  name: 测评结果模块列表
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/evaluating/result/module/list
+  auth: admin
+
+- id: EP_EVALUATING_TEST_STATISTICS
+  name: 测评统计信息
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/evaluating/test/statistics
+  auth: admin
+
+- id: EP_EVALUATING_TEST_USER_LIST
+  name: 测评学员结果列表
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/evaluating/test/user/list
+  auth: admin
+
+- id: EP_EVALUATING_RESULT_ASS_LIST
+  name: 作业学员结果列表
+  module: 课程学习结果管理
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/evaluating/result/ass/list
+  auth: admin

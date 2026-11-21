@@ -1,0 +1,980 @@
+# Course Learning Result Management business chain.
+# All cases are disabled until Final Authority explicitly authorizes execution.
+
+- id: WB_LRM_TCR_TREE_001
+  enabled: false
+  order: 200
+  endpoint: EP_TRAINING_CENTER_TREE
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 培训中心树目标节点提取
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - training-center
+  params:
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.enc_tcr_id
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.children
+      expected_type: list
+  extract:
+    Local_Tcr_All_Enc_Id:
+      type: json_path
+      expression: $.data.enc_tcr_id
+    Local_Tcr_Rey_Enc_Id:
+      type: find_in_tree
+      source: $.data.children
+      children_key: children
+      where:
+        field: tcr_title
+        equals: "{{$data.course_tcr_target_title}}"
+      get: enc_tcr_id
+
+- id: WB_LRM_CATALOG_TREE_001
+  enabled: false
+  order: 201
+  endpoint: EP_COURSE_CATALOG_TREE_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程目录树根节点提取
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - course-catalog
+  depends_on:
+    - WB_LRM_TCR_TREE_001
+  params:
+    encTcrId: "{{Local_Tcr_Rey_Enc_Id}}"
+    tndStatus: ALL
+    isExam: 0
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.enc_tnd_id
+      expected_type: str
+    - type: json_path_not_empty
+      expression: $.data.enc_tnd_id
+  extract:
+    Local_Tnd_All_Enc_Id:
+      type: json_path
+      expression: $.data.enc_tnd_id
+
+- id: WB_LRM_COURSE_LIST_001
+  enabled: false
+  order: 202
+  endpoint: EP_COURSE_MANAGEMENT_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程管理列表目标课程提取
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - course-management
+  depends_on:
+    - WB_LRM_TCR_TREE_001
+    - WB_LRM_CATALOG_TREE_001
+  params:
+    pdate: $timestamp_ms
+  json:
+    search_value: "{{$data.course_target_title}}"
+    tcr_id_encrypt: "{{Local_Tcr_Rey_Enc_Id}}"
+    itm_status: ALL
+    itm_type: ALL
+    tnd_id_encrypt: "{{Local_Tnd_All_Enc_Id}}"
+    itm_exam_ind: 0
+    sortField: itm_upd_timestamp
+    sortMode: desc
+    pageNum: 1
+    pageSize: 10
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+    - type: json_path_equals
+      expression: $.data.total
+      expected: 1
+    - type: json_path_equals
+      expression: $.data.list[0].itm_title
+      expected: "{{$data.course_target_title}}"
+    - type: json_path_not_empty
+      expression: $.data.list[0].itm_id_encrypt
+    - type: json_path_type
+      expression: $.data.list[0].itm_id_encrypt
+      expected_type: str
+    - type: json_path_type
+      expression: $.data.list[0].itm_tcr_id
+      expected_type: int
+  extract:
+    Local_Course_Enc_Id:
+      type: json_path
+      expression: $.data.list[0].itm_id_encrypt
+    Local_Course_Title:
+      type: json_path
+      expression: $.data.list[0].itm_title
+    Local_Course_Tcr_Id:
+      type: json_path
+      expression: $.data.list[0].itm_tcr_id
+
+- id: WB_LRM_COURSE_VERIFY_001
+  enabled: false
+  order: 203
+  endpoint: EP_COURSE_MANAGEMENT_VERIFICATION
+  path: /app/v2/admin/course/course-management/verification/{{Local_Course_Enc_Id}}
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程信息验证
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - course-management
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    returnBaseInfo: true
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.data.enc_itm_id
+      expected: "{{Local_Course_Enc_Id}}"
+    - type: json_path_equals
+      expression: $.data.itm_title
+      expected: "{{$data.course_target_title}}"
+    - type: json_path_not_empty
+      expression: $.data.itm_uuid
+    - type: json_path_not_empty
+      expression: $.data.itm_type
+  extract:
+    Local_Course_UUID:
+      type: json_path
+      expression: $.data.itm_uuid
+    Local_Course_Type:
+      type: json_path
+      expression: $.data.itm_type
+
+- id: WB_LRM_COURSE_DETAIL_001
+  enabled: false
+  order: 204
+  endpoint: EP_COURSE_MANAGEMENT_DETAIL
+  path: /app/v2/admin/course/course-management/{{Local_Course_Enc_Id}}
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 课程详情交叉验证
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - course-management
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.data.itm_id_encrypt
+      expected: "{{Local_Course_Enc_Id}}"
+    - type: json_path_equals
+      expression: $.data.itm_title
+      expected: "{{$data.course_target_title}}"
+    - type: json_path_equals
+      expression: $.data.tcr_id_encrypt
+      expected: "{{Local_Tcr_Rey_Enc_Id}}"
+    - type: json_path_equals
+      expression: $.data.tcr_title
+      expected: "{{$data.course_tcr_target_title}}"
+    - type: json_path_equals_context
+      expression: $.data.tcr_id
+      variable: Local_Course_Tcr_Id
+    - type: json_path_equals_context
+      expression: $.data.itm_title
+      variable: Local_Course_Title
+
+- id: WB_LRM_COMPLETION_RECORD_001
+  enabled: false
+  order: 205
+  endpoint: EP_COURSE_RESULT_EVALUATION_RECORD
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 结训记录查询
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - completion-record
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    keyword: ""
+    learningStatus: I
+    registrationType: ""
+    pageNum: 1
+    pageSize: 10
+    sortField: usr_ste_usr_id
+    sortMode: desc
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+  extract:
+    Local_Completion_Record_Total_I:
+      type: json_path
+      expression: $.data.total
+
+- id: WB_LRM_COMPLETION_RECORD_COUNT_001
+  enabled: false
+  order: 206
+  endpoint: EP_COURSE_RESULT_EVALUATION_RECORD_COUNT
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 结训记录统计交叉验证
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - completion-record
+  depends_on:
+    - WB_LRM_COMPLETION_RECORD_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    keyword: ""
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.app_all
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.cov_status_C
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.cov_status_I
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.cov_status_F
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.cov_status_W
+      expected_type: int
+    - type: json_path_equals_context
+      expression: $.data.cov_status_I
+      variable: Local_Completion_Record_Total_I
+
+- id: WB_LRM_EVAL_MODULE_LIST_001
+  enabled: false
+  order: 207
+  endpoint: EP_EVALUATING_RESULT_MODULE_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 测评模块列表提取
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - evaluation-module
+    - security-review-required
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.testModuleList
+      expected_type: list
+    - type: json_path_type
+      expression: $.data.assModuleList
+      expected_type: list
+  extract:
+    Local_Test_Res_Enc_Id:
+      type: find_in_list
+      source: $.data.testModuleList
+      where:
+        field: res_title
+        equals: "{{$data.test_module_target_title}}"
+      get: res_id_encrypt
+    Local_Ass_Res_Enc_Id:
+      type: find_in_list
+      source: $.data.assModuleList
+      where:
+        field: res_title
+        equals: "{{$data.assignment_module_target_title}}"
+      get: res_id_encrypt
+
+- id: WB_LRM_TST_STATISTICS_001
+  enabled: false
+  order: 208
+  endpoint: EP_EVALUATING_TEST_STATISTICS
+  priority: P1
+  owner: QA
+  case_type: api
+  name: TST 静态测验统计
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - tst
+    - security-review-required
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Test_Res_Enc_Id}}"
+    usr_display_bil: ""
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.data.res_title
+      expected: "{{$data.test_module_target_title}}"
+    - type: json_path_equals
+      expression: $.data.res_subtype
+      expected: TST
+    - type: json_path_type
+      expression: $.data.participantsNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.submitNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.notGradedNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.notSubmitNum
+      expected_type: int
+
+- id: WB_LRM_TST_USER_LIST_001
+  enabled: false
+  order: 209
+  endpoint: EP_EVALUATING_TEST_USER_LIST
+  priority: P2
+  owner: QA
+  case_type: api
+  name: TST 学员结果列表
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - tst
+    - user-data
+    - hold
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+    - WB_LRM_TST_STATISTICS_001
+  params:
+    itm_id_enc: "{{Local_Course_Enc_Id}}"
+    res_id_enc: "{{Local_Test_Res_Enc_Id}}"
+    pageNum: 1
+    pageSize: 10
+    orderBy: usr_display_bil
+    total: 4
+    usr_display_bil: ""
+    pgr_status: ALL
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+
+- id: WB_LRM_ASS_STATISTICS_001
+  enabled: false
+  order: 210
+  endpoint: EP_EVALUATING_TEST_STATISTICS
+  priority: P1
+  owner: QA
+  case_type: api
+  name: ASS 作业统计
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - assignment
+    - security-review-required
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Ass_Res_Enc_Id}}"
+    usr_display_bil: ""
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.data.res_title
+      expected: "{{$data.assignment_module_target_title}}"
+    - type: json_path_equals
+      expression: $.data.res_subtype
+      expected: ASS
+    - type: json_path_type
+      expression: $.data.participantsNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.submitNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.notGradedNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.notSubmitNum
+      expected_type: int
+  extract:
+    Local_Ass_Participants_Num:
+      type: json_path
+      expression: $.data.participantsNum
+
+- id: WB_LRM_ASS_USER_LIST_001
+  enabled: false
+  order: 211
+  endpoint: EP_EVALUATING_RESULT_ASS_LIST
+  priority: P2
+  owner: QA
+  case_type: api
+  name: ASS 学员结果列表
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - assignment
+    - user-data
+    - hold
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+    - WB_LRM_ASS_STATISTICS_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Ass_Res_Enc_Id}}"
+    pageNum: 1
+    pageSize: 10
+    sortField: usr_display_bil
+    sortMode: asc
+    total: 0
+    usrDisplayBil: ""
+    gradeStatus: ALL
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+    - type: json_path_equals_context
+      expression: $.data.total
+      variable: Local_Ass_Participants_Num
+
+# ============================================================
+# 030 Security Test Cases — Authorization and Integrity
+# All cases disabled. Java defects documented as evidence.
+# ============================================================
+
+- id: WB_LRM_SEC_COURSE_AUTH_MISSING_001
+  enabled: false
+  order: 220
+  endpoint: EP_COURSE_RESULT_EVALUATION_RECORD
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 结训记录缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    keyword: ""
+    learningStatus: I
+    registrationType: ""
+    pageNum: 1
+    pageSize: 10
+    sortField: usr_ste_usr_id
+    sortMode: desc
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+  security_note: |
+    Source: CourseResultManagementV2Controller.listCourseCompletionRecord()
+    takes LoginUserInfo but AeitemV2ServiceImpl.permissionVerification()
+    is NOT called. Authorization depends on downstream SQL TCR filtering
+    alone. No explicit deny-before-query guard.
+
+- id: WB_LRM_SEC_COURSE_AUTH_MISSING_002
+  enabled: false
+  order: 221
+  endpoint: EP_COURSE_RESULT_EVALUATION_RECORD_COUNT
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 结训统计缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    keyword: ""
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.app_all
+      expected_type: int
+  security_note: |
+    Source: CourseResultManagementV2Controller.getCourseCompletionRecordCount()
+    and CourseResultManagementV2ServiceImpl.getCourseCompletionRecordCount()
+    do NOT call permissionVerification(). No explicit Course authorization.
+
+- id: WB_LRM_SEC_MODULE_LIST_NO_AUTH_001
+  enabled: false
+  order: 222
+  endpoint: EP_EVALUATING_RESULT_MODULE_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 测评模块列表缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.testModuleList
+      expected_type: list
+  security_note: |
+    Source: EvaluationResultsController.listEvaluationResultModule()
+    does NOT call permissionVerification(). No Course authorization gate.
+
+- id: WB_LRM_SEC_TEST_STATS_NO_AUTH_001
+  enabled: false
+  order: 223
+  endpoint: EP_EVALUATING_TEST_STATISTICS
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 测验统计缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Test_Res_Enc_Id}}"
+    usr_display_bil: ""
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+  security_note: |
+    Source: EvaluationResultsController.testModuleStatistics()
+    does NOT call permissionVerification(). No Course authorization gate.
+    Additionally, Course participant count and Resource progress aggregates
+    are independently scoped — GPT2 found potential cross-Course data leakage.
+
+- id: WB_LRM_SEC_ASS_STATUS_NO_AUTH_001
+  enabled: false
+  order: 224
+  endpoint: EP_EVALUATING_RESULT_ASS_LIST
+  path: /app/v2/admin/course/evaluating/result/ass/status
+  priority: P1
+  owner: QA
+  case_type: api
+  name: ASS状态统计缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+    - hold
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Ass_Res_Enc_Id}}"
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+  security_note: |
+    Source: EvaluationResultsController.getAssStatusCount()
+    does NOT call permissionVerification(). No Course authorization gate.
+    GPT2 found no supplied frontend caller for /result/ass/status.
+
+- id: WB_LRM_SEC_ASS_LIST_NO_AUTH_001
+  enabled: false
+  order: 225
+  endpoint: EP_EVALUATING_RESULT_ASS_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: ASS结果列表缺少Course权限校验
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - security-review-required
+    - java-defect
+    - hold
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+    - WB_LRM_EVAL_MODULE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    encResId: "{{Local_Ass_Res_Enc_Id}}"
+    pageNum: 1
+    pageSize: 10
+    sortField: usr_display_bil
+    sortMode: asc
+    total: 0
+    usrDisplayBil: ""
+    gradeStatus: ALL
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+  security_note: |
+    Source: EvaluationResultsController.listAssignmentScore()
+    passes LoginUserInfo but does NOT call permissionVerification().
+    No explicit Course authorization gate.
+
+- id: WB_LRM_SEC_PERM_NULL_001
+  enabled: false
+  order: 226
+  endpoint: EP_COURSE_MANAGEMENT_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: permissionVerification空列表缺陷
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - java-defect
+    - hold
+  depends_on:
+    - WB_LRM_TCR_TREE_001
+  params:
+    pdate: $timestamp_ms
+  json:
+    search_value: "{{$data.course_target_title}}"
+    tcr_id_encrypt: "{{Local_Tcr_Rey_Enc_Id}}"
+    itm_status: ALL
+    itm_type: ALL
+    tnd_id_encrypt: "{{Local_Tnd_All_Enc_Id}}"
+    itm_exam_ind: 0
+    sortField: itm_upd_timestamp
+    sortMode: desc
+    pageNum: 1
+    pageSize: 10
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+  security_note: |
+    Source: AeitemV2ServiceImpl.permissionVerification() line:
+    List<Long> allowManageTcrIdList = tcTrainingCenterV2Provide
+        .listAllowManageTrainingCenterIncludeChildren(currentRole, usrEntId);
+    if(!allowManageTcrIdList.contains(aeItem.getItm_tcr_id())) {
+    No null-check on allowManageTcrIdList. If unassigned operator returns
+    null list, this will NullPointerException instead of clean denial.
+
+- id: WB_LRM_SEC_SORT_ALLOWLIST_001
+  enabled: false
+  order: 227
+  endpoint: EP_COURSE_RESULT_EVALUATION_RECORD
+  priority: P2
+  owner: QA
+  case_type: api
+  name: 排序字段白名单完整性
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - security
+    - input-validation
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  params:
+    encItmId: "{{Local_Course_Enc_Id}}"
+    keyword: ""
+    learningStatus: I
+    pageNum: 1
+    pageSize: 10
+    sortField: usr_display_bil
+    sortMode: desc
+    pdate: $timestamp_ms
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+  security_note: |
+    Sort parameter passed to PageHelper without allowlist validation.
+    Frontend uses: usr_display_bil, usr_ste_usr_id. Server must reject
+    arbitrary sort field values.
+- id: WB_LRM_COURSE_DETAIL_CLASSROOM_PARENT_001
+  enabled: false
+  order: 212
+  endpoint: EP_COURSE_MANAGEMENT_DETAIL
+  method: GET
+  path: /app/v2/admin/course/course-management/{{Local_Course_Enc_Id}}
+  priority: P2
+  owner: QA
+  case_type: api
+  name: G3 Classroom Parent Detail
+  tags:
+    - readonly
+    - c7
+    - course-learning-result
+    - course-management
+    - g3-classroom-parent
+  depends_on:
+    - WB_LRM_COURSE_LIST_001
+  validate:
+    - type: status_code
+      expected: 200
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.data.itm_id_encrypt
+      expected: "{{Local_Course_Enc_Id}}"
+    - type: json_path_equals
+      expression: $.data.itm_title
+      expected: "{{$data.course_target_title}}"
+    - type: json_path_equals
+      expression: $.data.tcr_id_encrypt
+      expected: "{{Local_Tcr_Rey_Enc_Id}}"
+    - type: json_path_equals
+      expression: $.data.tcr_title
+      expected: "{{$data.course_tcr_target_title}}"
+    - type: json_path_equals_context
+      expression: $.data.tcr_id
+      variable: Local_Course_Tcr_Id
+    - type: json_path_equals_context
+      expression: $.data.itm_title
+      variable: Local_Course_Title
+    - type: json_path_equals
+      expression: $.data.itm_type
+      expected: CLASSROOM
+    - type: json_path_type
+      expression: $.data.itm_run_ind
+      expected_type: int
+    - type: json_path_equals
+      expression: $.data.itm_run_ind
+      expected: 0
+    - type: json_path_equals
+      expression: $.data.itm_content_def
+      expected: PARENT
+    - type: json_path_type
+      expression: $.data.itm_exam_ind
+      expected_type: int
+    - type: json_path_equals
+      expression: $.data.itm_exam_ind
+      expected: 0
+    - type: json_path_type
+      expression: $.data.aeTreeNodes
+      expected_type: list
+    - type: json_path_not_empty
+      expression: $.data.aeTreeNodes
+    - type: json_path_type
+      expression: $.data.aeTreeNodesName
+      expected_type: list
+    - type: json_path_not_empty
+      expression: $.data.aeTreeNodesName
+    - type: json_path_type
+      expression: $.data.userTADMIds
+      expected_type: list
+    - type: json_path_not_empty
+      expression: $.data.userTADMIds
+    - type: json_path_type
+      expression: $.data.userTADMIdsName
+      expected_type: list
+    - type: json_path_not_empty
+      expression: $.data.userTADMIdsName
+    - type: json_path_type
+      expression: $.data.userTADM
+      expected_type: list
+    - type: json_path_not_empty
+      expression: $.data.userTADM
+    - type: list_field_contains
+      source: $.data.userTADM
+      field: usr_display_bil
+      expected: administrator_001
+      match: any
+    - type: list_field_contains
+      source: $.data.userTADM
+      field: usr_display_bil
+      expected: administrator_002
+      match: any
+    # Fixture-specific: the supplied Owner Detail fixture has no Instructor access rows.
+    # userInstIds, userInstIdsName, and userInst are expected to be [].
+    # instr_user is expected to be an empty string.
+    # These expectations are fixture-specific, not universal CLASSROOM Parent requirements.
+    - type: json_path_type
+      expression: $.data.userInstIds
+      expected_type: list
+    - type: json_path_equals
+      expression: $.data.userInstIds
+      expected: []
+    - type: json_path_type
+      expression: $.data.userInstIdsName
+      expected_type: list
+    - type: json_path_equals
+      expression: $.data.userInstIdsName
+      expected: []
+    - type: json_path_type
+      expression: $.data.userInst
+      expected_type: list
+    - type: json_path_equals
+      expression: $.data.userInst
+      expected: []
+    - type: json_path_equals
+      expression: $.data.instr_user
+      expected: ""

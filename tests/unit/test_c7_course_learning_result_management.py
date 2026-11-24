@@ -38,6 +38,12 @@ def _normalized_cases():
 
 G3_CASE_ID = "WB_LRM_COURSE_DETAIL_CLASSROOM_PARENT_001"
 G3_TAG = "g3-classroom-parent"
+COURSE_VERIFY_CASE_ID = "WB_LRM_COURSE_VERIFY_001"
+COURSE_VERIFY_ENDPOINT_ID = "EP_COURSE_MANAGEMENT_VERIFICATION"
+COURSE_VERIFY_PATH = (
+    "/app/v2/admin/course/course-management/verification/"
+    "{{Local_Course_Enc_Id}}"
+)
 
 _CONTEXT_REF_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 
@@ -105,10 +111,168 @@ def _g3_jsonpath_expressions(case):
     return expressions, list_field_sources
 
 
+def _course_verification_case():
+    cases = {case["id"]: case for case in _normalized_cases()}
+    return cases[COURSE_VERIFY_CASE_ID]
+
+
+COURSE_VERIFY_EXPECTED_ENC_ID = "{{Local_Course_Enc_Id}}"
+COURSE_VERIFY_EXPECTED_TITLE = "{{$data.course_target_title}}"
+SYNTHETIC_COURSE_ENC_ID = "synthetic-course-id"
+SYNTHETIC_COURSE_TITLE = "Synthetic Verification Course"
+SYNTHETIC_COURSE_UUID = "synthetic-course-uuid"
+SYNTHETIC_COURSE_TYPE = "SELFSTUDY"
+
+
+def _course_verification_case_validations():
+    """Normalized YAML contract; runtime placeholders stay unresolved."""
+    return [
+        {"type": "status_code", "expected": 200},
+        {"type": "json_path_equals", "expression": "$.code", "expected": 200},
+        {
+            "type": "json_path_equals",
+            "expression": "$.data.enc_itm_id",
+            "expected": COURSE_VERIFY_EXPECTED_ENC_ID,
+        },
+        {
+            "type": "json_path_equals",
+            "expression": "$.data.itm_title",
+            "expected": COURSE_VERIFY_EXPECTED_TITLE,
+        },
+        {"type": "json_path_not_empty", "expression": "$.data.itm_uuid"},
+        {"type": "json_path_not_empty", "expression": "$.data.itm_type"},
+    ]
+
+
+def _course_verification_synthetic_validations():
+    """Synthetic execution contract; controlled literal values."""
+    return [
+        {"type": "status_code", "expected": 200},
+        {"type": "json_path_equals", "expression": "$.code", "expected": 200},
+        {
+            "type": "json_path_equals",
+            "expression": "$.data.enc_itm_id",
+            "expected": SYNTHETIC_COURSE_ENC_ID,
+        },
+        {
+            "type": "json_path_equals",
+            "expression": "$.data.itm_title",
+            "expected": SYNTHETIC_COURSE_TITLE,
+        },
+        {"type": "json_path_not_empty", "expression": "$.data.itm_uuid"},
+        {"type": "json_path_not_empty", "expression": "$.data.itm_type"},
+    ]
+
+
 def test_all_new_cases_are_disabled():
     cases = YamlUtil.read_as_list(CASE_FILE)
     assert len(cases) == 21
     assert all(case.get("enabled") is False for case in cases)
+
+
+def test_course_verification_endpoint_and_dependency_contract():
+    case = _course_verification_case()
+
+    assert case["enabled"] is False
+    assert case["_endpoint_id"] == COURSE_VERIFY_ENDPOINT_ID
+    assert case["method"] == "GET"
+    assert case["path"] == COURSE_VERIFY_PATH
+    assert CaseSelector.normalize_depends(case.get("depends_on")) == [
+        "WB_LRM_COURSE_LIST_001"
+    ]
+
+    endpoints = {
+        endpoint["id"]: endpoint
+        for endpoint in YamlUtil.read_as_list(ENDPOINT_FILE)
+    }
+    endpoint = endpoints[COURSE_VERIFY_ENDPOINT_ID]
+    assert endpoint["method"] == "GET"
+    assert endpoint["path"] == (
+        "/app/v2/admin/course/course-management/verification/{encItemId}"
+    )
+
+
+def test_course_verification_extractor_and_assertion_contract():
+    case = _course_verification_case()
+    expected = _course_verification_case_validations()
+
+    assert case["validate"] == expected
+
+    expected_values = [rule.get("expected") for rule in expected]
+    assert COURSE_VERIFY_EXPECTED_ENC_ID in expected_values
+    assert COURSE_VERIFY_EXPECTED_TITLE in expected_values
+    assert SYNTHETIC_COURSE_ENC_ID not in expected_values
+    assert SYNTHETIC_COURSE_TITLE not in expected_values
+
+    synthetic_values = [
+        rule.get("expected")
+        for rule in _course_verification_synthetic_validations()
+    ]
+    assert SYNTHETIC_COURSE_ENC_ID in synthetic_values
+    assert SYNTHETIC_COURSE_TITLE in synthetic_values
+    assert COURSE_VERIFY_EXPECTED_ENC_ID not in synthetic_values
+    assert COURSE_VERIFY_EXPECTED_TITLE not in synthetic_values
+
+    assert case["extract"] == {
+        "Local_Course_UUID": {
+            "type": "json_path",
+            "expression": "$.data.itm_uuid",
+        },
+        "Local_Course_Type": {
+            "type": "json_path",
+            "expression": "$.data.itm_type",
+        },
+    }
+
+
+def test_course_verification_synthetic_negative_contract():
+    def response(payload, status_code=200):
+        mock = Mock()
+        mock.status_code = status_code
+        mock.json.return_value = payload
+        return mock
+
+    def data(**overrides):
+        payload = {
+            "enc_itm_id": SYNTHETIC_COURSE_ENC_ID,
+            "itm_title": SYNTHETIC_COURSE_TITLE,
+            "itm_uuid": SYNTHETIC_COURSE_UUID,
+            "itm_type": SYNTHETIC_COURSE_TYPE,
+        }
+        payload.update(overrides)
+        return payload
+
+    valid_payload = {"code": 200, "data": data()}
+    validations = _course_verification_synthetic_validations()
+    Assertor.run_validations(response(valid_payload), validations)
+
+    invalid_payloads = [
+        ({"code": 200, "data": {k: v for k, v in data().items() if k != "itm_uuid"}},
+         "$.data.itm_uuid"),
+        ({"code": 200, "data": data(itm_uuid="")}, "$.data.itm_uuid"),
+        ({"code": 200, "data": data(itm_type="")}, "$.data.itm_type"),
+        ({"code": 200, "data": {k: v for k, v in data().items() if k != "itm_type"}},
+         "$.data.itm_type"),
+        ({"code": 200, "data": data(enc_itm_id="wrong-course-id")},
+         "$.data.enc_itm_id"),
+        ({"code": 200, "data": data(itm_title="Wrong Verification Course")},
+         "$.data.itm_title"),
+    ]
+    for payload, expression in invalid_payloads:
+        with pytest.raises(AssertionError, match=re.escape(expression)):
+            Assertor.run_validations(response(payload), validations)
+
+    with bind_runtime_context(RuntimeContext()):
+        Context.clear()
+        with pytest.raises(ValueError, match="变量未找到"):
+            VariableResolver.resolve(COURSE_VERIFY_PATH)
+
+    synthetic_case = {
+        "id": "SYNTHETIC_COURSE_VERIFY",
+        "depends_on": ["MISSING_UPSTREAM_CASE"],
+    }
+    errors = CaseValidator._validate_depends_on_exists([synthetic_case])
+    assert any("不存在的用例" in error for error in errors)
 
 
 def test_new_case_ids_are_unique():

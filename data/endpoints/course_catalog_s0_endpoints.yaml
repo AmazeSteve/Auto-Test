@@ -1,0 +1,47 @@
+- id: EP_COURSE_CATALOG_INDEX_LIST
+  name: Query course catalog index list
+  module: Course Catalog Management
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/list
+  auth: admin
+
+- id: EP_COURSE_CATALOG_AEITEM_SEARCH
+  name: Search courses associated with catalog
+  module: Course Catalog Management
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/list/aeitem/search
+  auth: admin
+
+- id: EP_COURSE_CATALOG_ADVANCED_AEITEM_SEARCH
+  name: Advanced search courses associated with catalog
+  module: Course Catalog Management
+  host: Host-be
+  method: POST
+  path: /app/v2/admin/course/course-catalog/list/aeitem/advanced_search
+  auth: admin
+
+- id: EP_COURSE_CATALOG_TREE_GENERAL
+  name: Query general course catalog tree
+  module: Course Catalog Management
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/tree
+  auth: admin
+
+- id: EP_COURSE_CATALOG_TREE_LIST_BY_TCR
+  name: Query course catalog tree by selected training center
+  module: Course Catalog Management
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-catalog/tree/list
+  auth: admin
+
+- id: EP_TRAINING_CENTER_TREE_LIST
+  name: Query training center tree list
+  module: Training Center Management
+  host: Host-be
+  method: GET
+  path: /app/v2/training/training_center/tree/list
+  auth: admin

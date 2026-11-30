@@ -1,0 +1,217 @@
+# Task069B S0 disabled-static cases.
+# All cases are intentionally disabled and not runtime-admitted.
+
+- id: WB_CATALOG_INDEX_LIST_001
+  enabled: false
+  order: 230
+  endpoint: EP_COURSE_CATALOG_INDEX_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: Course catalog index list generic scope
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - s0-static
+    - security-review-required
+  params:
+    encTcrId: ""
+    pageNum: 1
+    pageSize: 10
+    orderBy: "tnd_id desc"
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+
+- id: WB_CATALOG_AEITEM_SEARCH_TA_001
+  enabled: false
+  order: 231
+  endpoint: EP_COURSE_CATALOG_AEITEM_SEARCH
+  priority: P1
+  owner: QA
+  case_type: api
+  name: TA course search with generic approved scope
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - s0-static
+    - security-review-required
+  params:
+    itm_code: "s0-static-ta-search"
+    itm_title: ""
+    itm_title_accurate: false
+    tnd_id_accurate: false
+    itm_type: ""
+    itm_status_off: true
+    itm_status_on: true
+    enc_tcr_id: ""
+    enc_tnd_id: ""
+    # Frontend sends an empty string; Integer binding remains UNKNOWN.
+    itm_exam_ind: ""
+    pageNum: 1
+    pageSize: 10
+    orderBy: "itm_create_timestamp desc"
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.pageNum
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.pageSize
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.pages
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+
+- id: WB_CATALOG_ADVANCED_AEITEM_SEARCH_001
+  enabled: false
+  order: 232
+  endpoint: EP_COURSE_CATALOG_ADVANCED_AEITEM_SEARCH
+  priority: P2
+  owner: QA
+  case_type: api
+  name: Advanced catalog course search all-scope static target
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - s0-static
+    - security-review-required
+  # Static DTO-shaped target only. This is not asserted to be
+  # frontend-equivalent or accepted by Jackson at runtime.
+  json:
+    itm_code: ""
+    itm_title: ""
+    itm_title_accurate: false
+    itm_type: ""
+    itm_status_on: true
+    itm_status_off: true
+    tcrIds: []
+    tndIds: []
+    page_num: 1
+    page_size: 10
+    sort_field: "itm_create_timestamp"
+    sort_mode: "desc"
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.total
+      expected_type: int
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
+
+- id: WB_CATALOG_TREE_GENERAL_TA_001
+  enabled: false
+  order: 233
+  endpoint: EP_COURSE_CATALOG_TREE_GENERAL
+  priority: P1
+  owner: QA
+  case_type: api
+  name: General course catalog tree TA default branch
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - s0-static
+    - security-review-required
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+
+- id: WB_CATALOG_TREE_LIST_001
+  enabled: false
+  order: 234
+  endpoint: EP_COURSE_CATALOG_TREE_LIST_BY_TCR
+  priority: P1
+  owner: QA
+  case_type: api
+  name: Course catalog tree list by current TA scope
+  tags:
+    - readonly
+    - c7
+    - course-catalog
+    - s0-static
+    - security-review-required
+  params:
+    encTcrId: ""
+    tndStatus: "ALL"
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.children
+      expected_type: list
+
+- id: WB_TRAINING_CENTER_TREE_LIST_001
+  enabled: false
+  order: 235
+  endpoint: EP_TRAINING_CENTER_TREE_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: Training center tree list authorized non-empty scope
+  tags:
+    - readonly
+    - c7
+    - training-center
+    - s0-static
+    - security-review-required
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: list

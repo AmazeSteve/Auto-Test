@@ -1,0 +1,29 @@
+# Task069D S0 disabled-static learner training-center case.
+# This is a positive-success static target only. Null/empty conversion and
+# fallback behavior are not asserted here and remain runtime-review items.
+
+- id: WB_LEARNER_MY_TRAINING_CENTER_001
+  enabled: false
+  order: 236
+  endpoint: EP_LEARNER_MY_TRAINING_CENTER_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: Learner my training-center list disabled static contract
+  tags:
+    - readonly
+    - c7
+    - learner-training-center
+    - s0-static
+    - security-review-required
+    - privacy-review-required
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: list

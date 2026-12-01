@@ -1,0 +1,7 @@
+- id: EP_LEARNER_MY_TRAINING_CENTER_LIST
+  name: List my training centers for learner
+  module: Learner Training Center
+  host: Host-be
+  method: GET
+  path: /app/v2/training-center/list-my-training-center
+  auth: learner

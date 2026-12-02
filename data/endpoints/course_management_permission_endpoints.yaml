@@ -1,0 +1,7 @@
+- id: EP_COURSE_MANAGEMENT_PERMISSION
+  name: Query course management permission
+  module: Course Management
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/course-management/permission
+  auth: admin

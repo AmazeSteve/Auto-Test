@@ -1,0 +1,29 @@
+# Task070 R2 disabled-static successful-envelope contract.
+# Both boolean permission values are valid; no fixed permission truth is asserted.
+
+- id: WB_COURSE_MANAGEMENT_PERMISSION_001
+  enabled: false
+  order: 237
+  endpoint: EP_COURSE_MANAGEMENT_PERMISSION
+  priority: P1
+  owner: QA
+  case_type: api
+  name: Course management permission disabled static contract
+  tags:
+    - readonly
+    - c7
+    - course-management
+    - s0-static
+    - security-review-required
+  params:
+    ftnExtId: FTN_AMD_TM_INTEGRATED_COURSE
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: bool

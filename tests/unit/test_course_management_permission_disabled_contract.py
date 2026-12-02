@@ -34,11 +34,18 @@ CASE_ID = "WB_COURSE_MANAGEMENT_PERMISSION_001"
 PATH = "/app/v2/admin/course/course-management/permission"
 
 
+class NetworkAccessForbidden(RuntimeError):
+    pass
+
+
 @pytest.fixture(autouse=True)
 def forbid_network(monkeypatch):
     def blocked(*args, **kwargs):
-        raise AssertionError("Network access is forbidden in static contract tests")
+        raise NetworkAccessForbidden(
+            "Network access is forbidden in static contract tests"
+        )
 
+    blocked.__wb_network_guard__ = True
     monkeypatch.setattr(socket, "create_connection", blocked)
     monkeypatch.setattr(socket.socket, "connect", blocked)
     monkeypatch.setattr(requests.sessions.Session, "send", blocked)
@@ -183,6 +190,39 @@ def test_course_management_permission_loader_excludes_disabled_case(tmp_path):
     ]
 
 
+@pytest.mark.parametrize(
+    "target_name",
+    [
+        "socket.create_connection",
+        "socket.socket.connect",
+        "requests.sessions.Session.send",
+    ],
+)
+def test_network_guard_raises_distinct_failure(target_name):
+    assert not issubclass(NetworkAccessForbidden, AssertionError)
+
+    if target_name == "socket.create_connection":
+        guard = socket.create_connection
+        assert getattr(guard, "__wb_network_guard__", False)
+        with pytest.raises(NetworkAccessForbidden):
+            guard(("127.0.0.1", 9), timeout=0.01)
+    elif target_name == "socket.socket.connect":
+        guard = socket.socket.connect
+        assert getattr(guard, "__wb_network_guard__", False)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connection:
+            with pytest.raises(NetworkAccessForbidden):
+                connection.connect(("127.0.0.1", 9))
+    else:
+        guard = requests.sessions.Session.send
+        assert getattr(guard, "__wb_network_guard__", False)
+        request = requests.Request(
+            method="GET",
+            url="http://127.0.0.1/",
+        ).prepare()
+        with pytest.raises(NetworkAccessForbidden):
+            requests.sessions.Session().send(request, timeout=0.01)
+
+
 @pytest.mark.parametrize("permission_value", [True, False])
 def test_course_management_permission_accepts_boolean_data(permission_value):
     case = _single_case()
@@ -208,7 +248,7 @@ def test_course_management_permission_rejects_non_boolean_data(invalid_data):
         }
     )
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="JSONPath"):
         Assertor.run_validations(response, case["validate"])
 
 
@@ -216,7 +256,7 @@ def test_course_management_permission_rejects_missing_data():
     case = _single_case()
     response = _json_response({"code": 200, "message": "success"})
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="JSONPath"):
         Assertor.run_validations(response, case["validate"])
 
 
@@ -233,5 +273,5 @@ def test_course_management_permission_rejects_invalid_envelope(payload):
     case = _single_case()
     response = _json_response(payload)
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="JSONPath"):
         Assertor.run_validations(response, case["validate"])

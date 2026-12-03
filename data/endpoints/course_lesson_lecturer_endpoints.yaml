@@ -1,0 +1,15 @@
+- id: EP_COURSE_LESSON_LECTURER_ASSIGNED_LIST
+  name: 查询课时已分配讲师
+  module: 培训管理/课程课时
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/lesson/lecturer/list
+  auth: admin
+
+- id: EP_COURSE_LESSON_CLASSROOM_LECTURER_LIST
+  name: 查询课程可选讲师列表
+  module: 培训管理/课程课时
+  host: Host-be
+  method: GET
+  path: /app/v2/admin/course/lesson/classroom/lecturer/list
+  auth: admin

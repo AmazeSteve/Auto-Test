@@ -1,0 +1,67 @@
+# Task071 R2 disabled-static lecturer relationship contracts.
+# Assigned IDs are opaque. Classroom candidate rows are not asserted here.
+
+- id: WB_COURSE_LESSON_LECTURER_ASSIGNED_LIST_001
+  enabled: false
+  order: 238
+  endpoint: EP_COURSE_LESSON_LECTURER_ASSIGNED_LIST
+  depends_on:
+    - WB_COURSE_LESSON_001
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 查询课时已分配讲师ID
+  tags:
+    - readonly
+    - c7
+    - course-lesson
+    - lecturer
+    - s0-static
+    - security-review-required
+    - privacy-review-required
+  params:
+    encIlsId: "{{target_enc_ils_id}}"
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: list
+
+- id: WB_COURSE_LESSON_CLASSROOM_LECTURER_LIST_001
+  enabled: false
+  order: 239
+  endpoint: EP_COURSE_LESSON_CLASSROOM_LECTURER_LIST
+  priority: P1
+  owner: QA
+  case_type: api
+  name: 查询课程可选讲师列表
+  tags:
+    - readonly
+    - c7
+    - course-lesson
+    - lecturer
+    - s0-static
+    - security-review-required
+    - privacy-review-required
+  params:
+    encItmId: "{{.lesson_course_enc_itm_id}}"
+    pageNum: 1
+    pageSize: 10
+  validate:
+    - type: json_path_equals
+      expression: $.code
+      expected: 200
+    - type: json_path_equals
+      expression: $.message
+      expected: "success"
+    - type: json_path_type
+      expression: $.data
+      expected_type: dict
+    - type: json_path_type
+      expression: $.data.list
+      expected_type: list
